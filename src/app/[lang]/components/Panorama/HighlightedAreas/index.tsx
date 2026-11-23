@@ -7,6 +7,7 @@ import MiningUpdate from "@/app/[lang]/components/Panorama/MiningUpdate";
 import MapLink from "@/app/[lang]/components/Panorama/MapLink";
 import BeforeAfter from "@/app/[lang]/components/Panorama/BeforeAfter";
 import ScrollyStep from "@/app/[lang]/components/Panorama/ScrollyStep";
+import { StepOptions } from "@/app/[lang]/components/Panorama/ScrollyProvider";
 import StepAreaSummary from "@/app/[lang]/components/Panorama/StepAreaSummary";
 import { HighlightedAreas as HighlightedAreasData } from "@/cms/panorama";
 import { MapParams, parseMapLink } from "@/utils/mapParams";
@@ -22,6 +23,11 @@ interface HighlightedAreasProps {
 }
 
 const padNumber = (n: number) => String(n).padStart(2, "0");
+
+const INTRO_STEP_OPTIONS: StepOptions = {
+  // the overview isn't an area to explore
+  disableExplore: true,
+};
 
 const HighlightedAreas = ({
   dictionary,
@@ -64,6 +70,7 @@ const HighlightedAreas = ({
       <ScrollyStep
         params={overviewParams}
         label={highlightedAreas.title}
+        options={INTRO_STEP_OPTIONS}
         className={style.intro}
       >
         <div className={style.introContent}>

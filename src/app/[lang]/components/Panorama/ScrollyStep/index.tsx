@@ -1,12 +1,17 @@
 "use client";
 import React, { ReactNode, useEffect, useRef } from "react";
-import { useScrolly } from "@/app/[lang]/components/Panorama/ScrollyProvider";
+import {
+  StepOptions,
+  useScrolly,
+} from "@/app/[lang]/components/Panorama/ScrollyProvider";
 import { MapParams } from "@/utils/mapParams";
 
 interface ScrollyStepProps {
   params: MapParams;
   // title of the step, e.g. the area name
   label?: string;
+  // should be a stable reference, e.g. a constant, so the step isn't observed again
+  options?: StepOptions;
   children: ReactNode;
   className?: string;
 }
@@ -15,6 +20,7 @@ interface ScrollyStepProps {
 const ScrollyStep = ({
   params,
   label,
+  options,
   children,
   className,
 }: ScrollyStepProps) => {
@@ -28,7 +34,7 @@ const ScrollyStep = ({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setActiveParams(params, label);
+          setActiveParams(params, label, options);
         }
       },
       // a line in the middle of the viewport
@@ -37,7 +43,7 @@ const ScrollyStep = ({
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [params, label, setActiveParams]);
+  }, [params, label, options, setActiveParams]);
 
   return (
     <div ref={ref} className={className}>
