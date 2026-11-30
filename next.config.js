@@ -30,6 +30,10 @@ const getBlobStoreUrl = () => {
     : undefined;
 };
 
+// main site and the Panorama subdomain that redirects to its reports
+const SITE_URL = "https://amazonminingwatch.org";
+const PANORAMA_HOST = "panorama.amazonminingwatch.org";
+
 /**
  * @type {import('next').NextConfig}
  */
@@ -66,6 +70,38 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // the Panorama subdomain points to this site and redirects to the reports on the
+      // main domain, e.g. "/" to "/panorama", "/issue-2" to "/panorama/issue-2"
+      {
+        source: "/",
+        has: [{ type: "host", value: PANORAMA_HOST }],
+        destination: `${SITE_URL}/panorama`,
+        permanent: false,
+      },
+      {
+        source: "/:issue(issue-\\d+)",
+        has: [{ type: "host", value: PANORAMA_HOST }],
+        destination: `${SITE_URL}/panorama/:issue`,
+        permanent: false,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: PANORAMA_HOST }],
+        destination: `${SITE_URL}/:path*`,
+        permanent: false,
+      },
+      // short links of the Panorama reports, e.g. "/issue-2" to "/panorama/issue-2"
+      // (the locale is added by the middleware) and "/es/issue-2" to "/es/panorama/issue-2"
+      {
+        source: "/:issue(issue-\\d+)",
+        destination: "/panorama/:issue",
+        permanent: false,
+      },
+      {
+        source: "/:lang(en|es|pt)/:issue(issue-\\d+)",
+        destination: "/:lang/panorama/:issue",
+        permanent: false,
+      },
       {
         source: "/:lang/methods-and-code",
         destination: "/:lang/data-code-and-methods",
