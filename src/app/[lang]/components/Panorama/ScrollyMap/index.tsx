@@ -91,6 +91,7 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
   const {
     activeParams,
     activeLabel,
+    activeOptions,
     exploreState,
     setExploreState,
     hideMiningCalculator,
@@ -113,6 +114,8 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
       window.innerWidth > SCROLLY_MOBILE_BREAKPOINT,
   );
   const isStory = exploreState === "story";
+  // some steps, e.g. the overview of the highlighted areas, can't be explored
+  const isStepExplorable = canExplore && !activeOptions?.disableExplore;
   const isExploring = exploreState === "exploring";
 
   const exploreStateRef = useRef(exploreState);
@@ -163,7 +166,7 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
     }
 
     return {
-      center: [INITIAL_VIEW.longitude, INITIAL_VIEW.latitude] as [
+      center: [-79, -5.5] as [
         number,
         number,
       ],
@@ -244,7 +247,7 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
   };
 
   const enterExploration = () => {
-    if (!mapRef.current || !canExplore || !isDesktop || !isStory) return;
+    if (!mapRef.current || !isStepExplorable || !isDesktop || !isStory) return;
 
     // the page doesn't scroll while exploring, so the wheel zooms the map and the active
     // step doesn't change
@@ -334,6 +337,11 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isExploring]);
 
+  // hide the hint when reaching a step that can't be explored
+  useEffect(() => {
+    if (!isStepExplorable) hideHint();
+  }, [isStepExplorable, hideHint]);
+
   // the content moves under the cursor when scrolling, so hide the hint
   useEffect(() => {
     window.addEventListener("scroll", hideHint, { passive: true });
@@ -352,7 +360,12 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
   );
 
   const handlePointerMove = (event: React.PointerEvent) => {
-    if (!canExplore || !isDesktop || !isStory || event.pointerType !== "mouse")
+    if (
+      !isStepExplorable ||
+      !isDesktop ||
+      !isStory ||
+      event.pointerType !== "mouse"
+    )
       return;
 
     // the hint follows the cursor once it is shown
@@ -379,8 +392,9 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
   return (
     <div
       className={`${style.scrollyMap} ${isStory ? "" : style.scrollyMapExploring} ${
-        // the grab cursor only while the map can be moved
-        isExploring ? "" : style.cursorPointer
+        // the pointer cursor only when the map can be clicked to explore it,
+        // the grab cursor while it can be moved
+        isStory && isStepExplorable ? style.cursorPointer : ""
       }`}
     >
       <div
@@ -449,7 +463,9 @@ const ScrollyMap = ({ dictionary }: ScrollyMapProps) => {
         <div
           ref={hintRef}
           className={`${style.hint} ${
-            isHintVisible && isStory ? style.hintVisible : ""
+            isHintVisible && isStory && isStepExplorable
+              ? style.hintVisible
+              : ""
           }`}
           aria-hidden="true"
         >
