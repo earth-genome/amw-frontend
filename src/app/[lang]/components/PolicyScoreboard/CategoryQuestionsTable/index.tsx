@@ -1,30 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import type {
-  PolicyScoreboardRow,
-  DimensionName,
-} from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/types";
-import { getPolicyCategoryLocalized } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-categories";
-import { useParams } from "next/navigation";
-import { PERMITTED_LANGUAGES } from "@/utils/content";
+import type { PolicyDimension } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/types";
 import styles from "./style.module.css";
-import { DIMENSION_COLORS } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-dimensions";
 
 interface CategoryQuestionsTableProps {
-  scoreboardData: PolicyScoreboardRow[];
-  countryEnglishName: string;
-  dimension: DimensionName;
+  countryCode: string;
+  dimension: PolicyDimension;
   dictionary: { [key: string]: any };
 }
 
 const CategoryQuestionsTable = ({
-  scoreboardData,
-  countryEnglishName,
+  countryCode,
   dimension,
   dictionary,
 }: CategoryQuestionsTableProps) => {
-  const { lang } = useParams();
   const t = dictionary?.policy_scoreboard;
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
@@ -32,40 +22,11 @@ const CategoryQuestionsTable = ({
     setExpandedCategory((prev) => (prev === category ? null : category));
   };
 
-  // Filter data for this dimension
-  const dimensionData = scoreboardData.filter(
-    (row) => row.Dimension === dimension,
+  // the categories of this dimension with questions
+  const categories = dimension.categories.filter(
+    (category) => category.questions.length > 0,
   );
-
-  // Group by category
-  const byCategory = dimensionData.reduce<
-    Record<string, PolicyScoreboardRow[]>
-  >((acc, row) => {
-    const category = `${row["Category ID"]}. ${row.Categories}`;
-    if (!acc[category]) {
-      acc[category] = [];
-    }
-    acc[category].push(row);
-    return acc;
-  }, {});
-
-  const categories = Object.keys(byCategory);
-
-  // Get country-specific column keys
-  const evalKey =
-    `${countryEnglishName}_Evaluation` as keyof PolicyScoreboardRow;
-  const justKey =
-    `${countryEnglishName}_Justification` as keyof PolicyScoreboardRow;
-  const srcKey = `${countryEnglishName}_Sources` as keyof PolicyScoreboardRow;
-
-  const dimensionColor = DIMENSION_COLORS[dimension];
-
-  const localizeCategoryLabel = (label: string): string => {
-    const dotIndex = label.indexOf(". ");
-    if (dotIndex === -1) return label;
-    const id = label.substring(0, dotIndex);
-    return `${id}. ${getPolicyCategoryLocalized(id, lang as PERMITTED_LANGUAGES)}`;
-  };
+  const dimensionColor = dimension.color;
 
   return (
     <div className={styles.container}>
@@ -73,9 +34,8 @@ const CategoryQuestionsTable = ({
         <div className={styles.title}>{t?.categories_details}</div>
         <p className={styles.subtitle}>{t?.categories_details_desc}</p>
       </div>
-      {categories.map((category) => {
+      {categories.map(({ id: category, name, questions: criteria }) => {
         const isExpanded = expandedCategory === category;
-        const criteria = byCategory[category];
 
         return (
           <div key={category} className={styles.categorySection}>
@@ -86,7 +46,9 @@ const CategoryQuestionsTable = ({
               onClick={() => toggleCategory(category)}
             >
               <div>
-                <span>{localizeCategoryLabel(category)}</span>
+                <span>
+                  {category}. {name}
+                </span>
                 <span className={styles.categoryCriteriaCount}>
                   {criteria.length} {t?.criteria}
                 </span>
@@ -101,23 +63,20 @@ const CategoryQuestionsTable = ({
             >
               <div className={styles.accordionInner}>
                 {criteria.map((row) => {
-                  const evaluation = row[evalKey] as string;
+                  const evaluation = row.scores[countryCode] ?? "";
                   const score = parseFloat(evaluation) || 0;
-                  const justification = row[justKey] as string;
-                  const sources = row[srcKey] as string;
+                  const justification = row.justifications[countryCode];
+                  const sources = row.sources[countryCode];
                   const sourcesSplit = sources
                     ?.split("\n")
                     .map((d) => d.trim())
                     .filter((d) => Boolean(d));
 
                   return (
-                    <div
-                      key={row["Question Number"]}
-                      className={styles.questionRow}
-                    >
+                    <div key={row.number} className={styles.questionRow}>
                       <div className={styles.questionHeader}>
                         <div className={styles.questionText}>
-                          {row["Question Number"]}. {row.Question}
+                          {row.number}. {row.text}
                         </div>
                         <div
                           className={styles.evaluation}

@@ -34,6 +34,39 @@ const API_TOKEN: string | undefined = process.env.STRAPI_READ_ONLY_API_TOKEN;
 const STRAPI_DISPLAY_DRAFTS: boolean =
   process.env.STRAPI_DISPLAY_DRAFTS === "true";
 
+// the deployment shows the drafts of the CMS, so the editors can check their changes
+// before publishing them
+export const isDraftsMode = (): boolean => STRAPI_DISPLAY_DRAFTS;
+
+// a file uploaded to the CMS
+export interface StrapiMedia {
+  id: number;
+  documentId?: string;
+  name: string;
+  alternativeText: string | null;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  ext: string;
+  mime: string;
+  size: number;
+  url: string;
+}
+
+const STRAPI_ORIGIN = (() => {
+  try {
+    return API_URL ? new URL(API_URL).origin : "";
+  } catch (_e) {
+    return "";
+  }
+})();
+
+// Strapi uploads with the local provider have relative urls, e.g. "/uploads/image.jpg"
+export const getMediaUrl = (url: string | null | undefined) => {
+  if (!url) return undefined;
+  return url.startsWith("/") ? `${STRAPI_ORIGIN}${url}` : url;
+};
+
 const headers: HeadersInit = {
   "Content-Type": "application/json",
   Authorization: `Bearer ${API_TOKEN}`,

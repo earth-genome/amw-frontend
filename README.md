@@ -54,4 +54,4 @@ The `MINING_VECTOR_TILES_LAYER` and `MINING_VECTOR_TILES_URL` variables should s
 
 ## Updating Mining Policy Scoreboard data
 
-Process the source xlsx file through the `yarn copy-scoreboard PATH_TO_FILE.xlsx` command to output the required CSVs
+This is done by uploading a new Excel file (downloaded from the Mining_scorecards file on Google Sheets) to the CMS. You should test the data on the staging site before hitting the "Publish" button. The data will be parsed server-side by the src/utils/policyScoreboard/parseScorecard.ts utility.

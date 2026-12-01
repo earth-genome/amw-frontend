@@ -1,78 +1,44 @@
 "use client";
 
 import type {
-  ByCategory,
-  ByDimension,
-  CategoryCountryScore,
-  DimensionName,
+  PolicyCountry,
+  PolicyDimension,
 } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/types";
 import StackedBarChart from "@/app/[lang]/components/PolicyScoreboard/StackedBarChart";
 import { format } from "d3";
 import styles from "./style.module.css";
 import DimensionsBarChart from "../DimensionsBarChart";
-import { getPolicyCategoryLocalized } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-categories";
-import { useParams } from "next/navigation";
-import { getMarkdownText, PERMITTED_LANGUAGES } from "@/utils/content";
-import {
-  DIMENSION_COLORS,
-  getPolicyDimensionCategoriesLocalized,
-  getPolicyDimensionDescriptionLocalized,
-} from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-dimensions";
+import { getMarkdownText } from "@/utils/content";
 
 interface DimensionDetailsProps {
-  dimensionKey: DimensionName;
-  dimensionName: string;
-  byDimension: ByDimension[];
-  byCategory: ByCategory[];
-  countries: string[];
+  dimension: PolicyDimension;
+  countries: PolicyCountry[];
   dictionary: { [key: string]: any };
   onCountryClick?: (_countrySlug: string, _dimensionSlug: string) => void;
 }
 
 const DimensionDetails = ({
-  dimensionKey,
-  dimensionName,
-  byDimension,
-  byCategory,
+  dimension,
   countries,
   dictionary,
   onCountryClick,
 }: DimensionDetailsProps) => {
-  const { lang } = useParams();
   const t = dictionary?.policy_scoreboard;
-  const dimensionColor = DIMENSION_COLORS[dimensionKey];
-
-  // Filter categories for this dimension
-  const dimensionCategories = byCategory.filter(
-    (c) => c.Dimension === dimensionKey,
-  );
-
-  const dimensionDescriptionLocalized = getPolicyDimensionDescriptionLocalized(
-    dimensionKey,
-    lang as PERMITTED_LANGUAGES,
-  );
-  const dimensionCategoriesLocalized = getPolicyDimensionCategoriesLocalized(
-    dimensionKey,
-    lang as PERMITTED_LANGUAGES,
-  );
 
   // Build per-category country comparison bar charts
-  const categoryCharts = dimensionCategories.map((category) => {
+  const categoryCharts = dimension.categories.map((category) => {
     const items = countries
       .map((country) => {
-        const scores = category.countries[country] as
-          | CategoryCountryScore
-          | undefined;
-        const pct = scores && scores.count > 0 ? scores.sum / scores.count : 0;
+        const pct = category.scores[country.code] ?? 0;
 
         return {
-          key: country,
-          label: <div>{country}</div>,
+          key: country.code,
+          label: <div>{country.name}</div>,
           segments: [
             {
-              key: country,
+              key: country.code,
               value: pct,
-              color: dimensionColor,
+              color: dimension.color,
               label: format("0.1~%")(pct),
             },
           ],
@@ -82,32 +48,23 @@ const DimensionDetails = ({
       })
       .sort((a, b) => b.total - a.total);
 
-    const localizedCategory = getPolicyCategoryLocalized(
-      category.CategoryID,
-      lang as PERMITTED_LANGUAGES,
-    );
-    const localizedDescription = dimensionCategoriesLocalized.find(
-      (c) => c.id === category.CategoryID,
-    )?.desc;
-
     return {
-      categoryLabel: `${category.CategoryID}. ${localizedCategory}`,
-      description: localizedDescription ?? "",
+      categoryLabel: `${category.id}. ${category.name}`,
+      description: category.description,
       items,
     };
   });
 
   return (
     <div className={styles.container}>
-      <div
-        dangerouslySetInnerHTML={getMarkdownText(dimensionDescriptionLocalized)}
-      />
+      <div dangerouslySetInnerHTML={getMarkdownText(dimension.description)} />
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>
-          {dimensionName} - {t?.country_comparison}
+          {dimension.name} - {t?.country_comparison}
         </h2>
         <DimensionsBarChart
-          byDimension={byDimension.filter((d) => d.Dimension === dimensionKey)}
+          countries={countries}
+          dimensions={[dimension]}
           hideTitle
           dictionary={dictionary}
           onCountryClick={onCountryClick}
@@ -116,7 +73,7 @@ const DimensionDetails = ({
 
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>
-          {dimensionName} - {t?.categories}
+          {dimension.name} - {t?.categories}
         </h2>
         {categoryCharts.map((chart) => (
           <div key={chart.categoryLabel}>

@@ -1,108 +1,61 @@
-import { PERMITTED_LANGUAGES } from "@/utils/content";
-import { POLICY_DIMENSIONS } from "./policy-dimensions";
+import type { ScorecardQuestion } from "@/utils/policyScoreboard/parseScorecard";
 
-// Country evaluation data in CSV (per country)
-export interface CountryEvaluationData {
-  Evaluation: string;
-  Justification: string;
-  Sources: string;
-}
+// A question of the scorecard, with the score, justification and sources of each country,
+// by country code, e.g. scores.BO
+type PolicyQuestion = ScorecardQuestion;
 
-// Raw CSV row structure with explicit country columns
-export interface PolicyScoreboardRow {
-  Dimension: string;
-  Categories: string;
-  "Category ID": string;
-  "Question Number": string;
-  Question: string;
-  // Bolivia
-  Bolivia_Evaluation: string;
-  Bolivia_Justification: string;
-  Bolivia_Sources: string;
-  // Brazil
-  Brazil_Evaluation: string;
-  Brazil_Justification: string;
-  Brazil_Sources: string;
-  // Colombia
-  Colombia_Evaluation: string;
-  Colombia_Justification: string;
-  Colombia_Sources: string;
-  // Ecuador
-  Ecuador_Evaluation: string;
-  Ecuador_Justification: string;
-  Ecuador_Sources: string;
-  // Peru
-  Peru_Evaluation: string;
-  Peru_Justification: string;
-  Peru_Sources: string;
-  // Guyana
-  Guyana_Evaluation: string;
-  Guyana_Justification: string;
-  Guyana_Sources: string;
-  // Suriname
-  Suriname_Evaluation: string;
-  Suriname_Justification: string;
-  Suriname_Sources: string;
-  // Venezuela
-  Venezuela_Evaluation: string;
-  Venezuela_Justification: string;
-  Venezuela_Sources: string;
-}
+// Scores by country code, e.g. { BO: 0.75, BR: 1 }
+export type CountryScores = Record<string, number>;
 
-// Country configuration
+// Country configuration: the code is the one of its columns in the Excel file, e.g. "BO"
+// for "BO_Evaluation", the name and description come from the CMS
 export interface PolicyCountry {
+  code: string;
   slug: string;
-  name_en: string;
-  name_es: string;
-  name_pt: string;
-  desc_en: string;
-  desc_es: string;
-  desc_pt: string;
-}
-
-// Helper type to get country name key based on language
-export type CountryNameKey = `name_${PERMITTED_LANGUAGES}`;
-
-// Score data for a country within a category
-export interface CategoryCountryScore {
-  sum: number;
-  count: number;
-  categoryScorePct: number;
-}
-
-// Score data for a country within a dimension
-export interface DimensionCountryScore {
-  dimensionScore: number;
-}
-
-// Aggregated data by category
-export interface ByCategory {
-  Dimension: string;
-  Categories: string;
-  CategoryID: string;
-  countries: Record<string, CategoryCountryScore>;
-}
-
-// Aggregated data by dimension
-export interface ByDimension {
-  Dimension: string;
-  countries: Record<string, DimensionCountryScore>;
-}
-
-// Aggregated data by country
-export interface ByCountry {
-  country: string;
+  name: string;
+  description: string;
+  // sum of its dimension scores, rounded to 2 decimals
   overallScore: number;
 }
 
-// Return type for getPolicyData
-export interface PolicyData {
-  scoreboardData: PolicyScoreboardRow[];
-  byCategory: ByCategory[];
-  byDimension: ByDimension[];
-  byCountry: ByCountry[];
-  countryNames: string[];
+// A category of a dimension: the name and questions come from the Excel file, the
+// description from the CMS
+export interface PolicyCategory {
+  id: string;
+  name: string;
+  description: string;
+  questions: PolicyQuestion[];
+  // share of the maximum score of the category, from 0 to 1
+  scores: CountryScores;
 }
 
-// Dimension names (keys for DIMENSION_COLORS)
-export type DimensionName = (typeof POLICY_DIMENSIONS)[number]["key"];
+// A dimension: the numeral and name come from the Excel file, the texts and color from the
+// CMS
+export interface PolicyDimension {
+  // e.g. "II"
+  numeral: string;
+  slug: string;
+  // localized, e.g. "II. Gobernanza minera"
+  name: string;
+  // the name without its numeral, e.g. "Gobernanza minera"
+  title: string;
+  // what the dimension evaluates (shown in CountryDetails)
+  overview: string;
+  // cross-country analysis of the dimension (shown in DimensionDetails)
+  description: string;
+  color: string;
+  // maximum score of the dimension: each category scores up to 1
+  maxValue: number;
+  categories: PolicyCategory[];
+  // sum of the category scores, rounded to 2 decimals
+  scores: CountryScores;
+}
+
+// The data of the scoreboard, for the components
+export interface PolicyData {
+  countries: PolicyCountry[];
+  dimensions: PolicyDimension[];
+  // sum of the maximum scores of the dimensions
+  maxValue: number;
+  regionalReportUrl?: string;
+}
