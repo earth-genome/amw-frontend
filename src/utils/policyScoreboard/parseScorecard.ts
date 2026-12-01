@@ -14,9 +14,9 @@ import ExcelJS from "exceljs";
 // * The countries are the "XX_Evaluation" columns of the "Database" sheet, in that order.
 //   Their names and descriptions come from the CMS, matched by code (e.g. "BO").
 // * Columns are found by their header, not by position. The Justification and the
-//   Sources of a country are the two columns right after its "XX_Evaluation"; their
-//   headers are free text in each language ("Fuentes de Bolivia"), so they are only
-//   checked by keyword.
+//   Sources of a country are the two columns right after its "XX_Evaluation", in either
+//   order; their headers are free text in each language ("Fuentes de Bolivia"), so they
+//   are told apart by keyword.
 // * The dimension and category of each question come from the English sheet. The other
 //   sheets supply only their localized names, matched by the dimension's roman numeral
 //   ("II" in "II. Mining policies") and by the Category ID.
@@ -25,6 +25,9 @@ import ExcelJS from "exceljs";
 // Errors stop the import (the workbook can't be used), warnings and notes don't. They are
 // all collected in the report, which is shown on the drafts deployment of the site
 // (STRAPI_DISPLAY_DRAFTS=true), so the client can check the file before publishing it.
+//
+// The module has no Next.js dependencies, so scripts/check-policy-scorecard.ts can use it
+// to check a workbook locally.
 
 // --------------------------------------------------------------------------- //
 // Configuration
@@ -66,7 +69,7 @@ const COLUMN_HEADERS = {
 const EVALUATION_HEADER_RE =
   /^([a-z]{2,3})[ _]\s*(?:evaluation|evaluacion|avaliacao)$/;
 
-// What the headers of the two columns after each "XX_Evaluation" must contain, once
+// What tells apart the headers of the two columns after each "XX_Evaluation", once
 // folded (see fold())
 const JUSTIFICATION_KEYWORDS = ["justif"];
 const SOURCES_KEYWORDS = ["source", "fuente", "fonte"];
@@ -350,9 +353,9 @@ interface CountryColumns {
 }
 
 // The columns of each country in a language sheet: its "XX_Evaluation", and the
-// Justification and the Sources right after it. Stops if a country of the "Database"
-// sheet is missing, or if the two columns after its evaluation don't look like a
-// Justification and a Sources column.
+// Justification and the Sources in the two columns right after it, in either order.
+// Stops if a country of the "Database" sheet is missing, or if the two columns after its
+// evaluation can't be told apart as a Justification and a Sources column.
 const findCountryColumns = (
   sheet: Sheet,
   countryCodes: string[],
@@ -379,29 +382,39 @@ const findCountryColumns = (
           `"${SCORES_SHEET}" sheet)`,
       );
 
-    // the column at `index` must have one of the keywords in its header
-    const checkColumn = (index: number, field: string, keywords: string[]) => {
-      const header = fold(sheet.header[index] ?? "");
-      if (!keywords.some((keyword) => header.includes(keyword))) {
+    // the two columns after the evaluation, as they are listed in the messages
+    const block = [evaluation + 1, evaluation + 2];
+    const found = block.map((i) => describeColumn(sheet, i)).join(", ");
+
+    // the one column of the block that has one of the keywords in its header
+    const findInBlock = (field: string, keywords: string[]) => {
+      const matches = block.filter((index) => {
+        const header = fold(sheet.header[index] ?? "");
+        return keywords.some((keyword) => header.includes(keyword));
+      });
+      if (matches.length !== 1) {
         fail(
-          `Sheet "${sheet.name}": the ${code} ${field} should be in column ` +
-            `${colLetter(index)}, right after ${code}_Evaluation, but its header ` +
-            `doesn't contain ${keywords.map(quote).join(" or ")}. Found: ` +
-            `${describeColumn(sheet, index)}`,
+          `Sheet "${sheet.name}": can't find the ${code} ${field} column - ` +
+            `${matches.length ? "both" : "neither"} of the two columns after ` +
+            `${code}_Evaluation (${colLetter(evaluation)}) ` +
+            `${matches.length ? "contain" : "contains"} ` +
+            `${keywords.map(quote).join(" or ")}. Found: ${found}`,
         );
       }
-      return index;
+      return matches[0];
     };
 
-    columns.set(code, {
-      evaluation,
-      justification: checkColumn(
-        evaluation + 1,
-        "Justification",
-        JUSTIFICATION_KEYWORDS,
-      ),
-      sources: checkColumn(evaluation + 2, "Sources", SOURCES_KEYWORDS),
-    });
+    const justification = findInBlock("Justification", JUSTIFICATION_KEYWORDS);
+    const sources = findInBlock("Sources", SOURCES_KEYWORDS);
+    if (justification === sources) {
+      fail(
+        `Sheet "${sheet.name}": can't tell apart the ${code} Justification and ` +
+          `Sources columns - the same column after ${code}_Evaluation ` +
+          `(${colLetter(evaluation)}) looks like both. Found: ${found}`,
+      );
+    }
+
+    columns.set(code, { evaluation, justification, sources });
   }
   return columns;
 };
