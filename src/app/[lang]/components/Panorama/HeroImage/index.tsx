@@ -2,14 +2,15 @@ import Image from "next/image";
 import shared from "@/app/[lang]/components/Panorama/panorama.module.css";
 import style from "./style.module.css";
 import RichText from "@/app/[lang]/components/Panorama/RichText";
-import { getPanoramaMediaUrl, ImageWithCaption } from "@/cms/panorama";
+import { ImageWithCaption } from "@/cms/panorama";
+import { getMediaUrl } from "@/cms/client";
 
 interface HeroImageProps {
   heroImage: ImageWithCaption | null | undefined;
 }
 
 const HeroImage = ({ heroImage }: HeroImageProps) => {
-  const imageUrl = getPanoramaMediaUrl(heroImage?.image?.url);
+  const imageUrl = getMediaUrl(heroImage?.image?.url);
   if (!heroImage || !imageUrl) return null;
 
   return (

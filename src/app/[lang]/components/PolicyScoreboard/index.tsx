@@ -5,16 +5,7 @@ import DimensionsBarChart from "@/app/[lang]/components/PolicyScoreboard/Dimensi
 import DetailPanel from "@/app/[lang]/components/PolicyScoreboard/DetailPanel";
 import CountryDetails from "@/app/[lang]/components/PolicyScoreboard/CountryDetails";
 import DimensionDetails from "@/app/[lang]/components/PolicyScoreboard/DimensionDetails";
-import { POLICY_COUNTRIES } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-countries";
-import { POLICY_DIMENSIONS } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-dimensions";
-import type {
-  PolicyScoreboardRow,
-  ByCategory,
-  ByDimension,
-  ByCountry,
-  DimensionName,
-} from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/types";
-import { useParams } from "next/navigation";
+import type { PolicyData } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/types";
 import styles from "./style.module.css";
 import Link from "next/link";
 import { Button, ConfigProvider } from "antd";
@@ -26,22 +17,12 @@ type PanelSelection =
   | null;
 
 interface PolicyScoreboardProps {
-  data: PolicyScoreboardRow[];
-  byCountry: ByCountry[];
-  byDimension: ByDimension[];
-  byCategory: ByCategory[];
-  countries: string[];
+  data: PolicyData;
   dictionary: { [key: string]: any };
 }
 
-const PolicyScoreboard = ({
-  data,
-  byDimension,
-  byCategory,
-  countries,
-  dictionary,
-}: PolicyScoreboardProps) => {
-  const { lang } = useParams();
+const PolicyScoreboard = ({ data, dictionary }: PolicyScoreboardProps) => {
+  const { countries, dimensions, maxValue, regionalReportUrl } = data;
   const t = dictionary?.policy_scoreboard;
   const [panelSelection, setPanelSelection] = useState<PanelSelection>(null);
 
@@ -59,57 +40,43 @@ const PolicyScoreboard = ({
 
   let panelTitle = "";
   let panelContent: React.ReactNode = null;
-  let reportLink = undefined;
-  let regionalReportLink = `/amazon-mining-policy-scoreboard/reports/regional/Amazon_Mining_Policy_Scoreboard_Takeways_${(lang as string).toUpperCase()}.pdf`;
 
   if (panelSelection?.type === "country") {
-    const country = POLICY_COUNTRIES.find(
-      (c) => c.slug === panelSelection.slug,
-    );
-    const nameKey = `name_${lang}` as keyof typeof country;
-    const countryName = (country?.[nameKey] ?? panelSelection.slug) as string;
-    const countryEnglishName = country?.name_en ?? panelSelection.slug;
-    reportLink = `/amazon-mining-policy-scoreboard/reports/${countryEnglishName}_Mining_Policy_Scorecard_${(lang as string).toUpperCase()}.pdf`;
+    const country = countries.find((c) => c.slug === panelSelection.slug);
 
-    panelTitle = countryName;
-    panelContent = (
-      <CountryDetails
-        byCategory={byCategory}
-        byDimension={byDimension}
-        countryName={countryName}
-        scoreboardData={data}
-        countryEnglishName={countryEnglishName}
-        dictionary={dictionary}
-        scrollToDimensionSlug={panelSelection.dimensionSlug}
-      />
-    );
+    if (country) {
+      panelTitle = country.name;
+      panelContent = (
+        <CountryDetails
+          country={country}
+          dimensions={dimensions}
+          maxValue={maxValue}
+          dictionary={dictionary}
+          scrollToDimensionSlug={panelSelection.dimensionSlug}
+        />
+      );
+    }
   } else if (panelSelection?.type === "dimension") {
-    const dimension = POLICY_DIMENSIONS.find(
-      (d) => d.slug === panelSelection.slug,
-    );
-    const nameKey = `name_${lang}` as keyof typeof dimension;
-    const dimensionName = (dimension?.[nameKey] ??
-      panelSelection.slug) as string;
-    const dimensionKey = dimension?.key as DimensionName;
-    panelTitle = dimensionName;
-    panelContent = (
-      <DimensionDetails
-        dimensionKey={dimensionKey}
-        dimensionName={dimensionName}
-        byDimension={byDimension}
-        byCategory={byCategory}
-        countries={countries}
-        dictionary={dictionary}
-        onCountryClick={handleCountryClick}
-      />
-    );
+    const dimension = dimensions.find((d) => d.slug === panelSelection.slug);
+
+    if (dimension) {
+      panelTitle = dimension.name;
+      panelContent = (
+        <DimensionDetails
+          dimension={dimension}
+          countries={countries}
+          dictionary={dictionary}
+          onCountryClick={handleCountryClick}
+        />
+      );
+    }
   }
 
   return (
     <div>
-      {regionalReportLink && (
+      {regionalReportUrl && (
         <Link
-          href={regionalReportLink}
+          href={regionalReportUrl}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -134,7 +101,7 @@ const PolicyScoreboard = ({
               }}
               size="large"
             >
-              {dictionary?.policy_scoreboard?.read_regional_report}{" "}
+              {t?.read_regional_report}{" "}
               <LinkOutlined style={{ color: "var(--green-dark)" }} />
             </Button>
           </ConfigProvider>
@@ -143,8 +110,9 @@ const PolicyScoreboard = ({
       <h2 className={styles.sectionTitle}>{t?.country_rankings}</h2>
       <p>{t?.country_rankings_desc}</p>
       <CountriesBarChart
-        byDimension={byDimension}
         countries={countries}
+        dimensions={dimensions}
+        maxValue={maxValue}
         dictionary={dictionary}
         onCountryClick={handleCountryClick}
       />
@@ -152,7 +120,8 @@ const PolicyScoreboard = ({
       <h2 className={styles.sectionTitle}>{t?.assessment_dimensions}</h2>
       <p>{t?.assessment_dimensions_desc}</p>
       <DimensionsBarChart
-        byDimension={byDimension}
+        countries={countries}
+        dimensions={dimensions}
         dictionary={dictionary}
         onDimensionClick={handleDimensionClick}
       />
@@ -162,8 +131,6 @@ const PolicyScoreboard = ({
         onClose={handleClose}
         title={panelTitle}
         backLabel={t?.back_to_scoreboard}
-        dictionary={dictionary}
-        reportLink={reportLink}
       >
         {panelContent}
       </DetailPanel>

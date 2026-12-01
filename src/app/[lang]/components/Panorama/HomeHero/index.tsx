@@ -2,7 +2,8 @@ import shared from "@/app/[lang]/components/Panorama/panorama.module.css";
 import style from "./style.module.css";
 import RichText from "@/app/[lang]/components/Panorama/RichText";
 import PartnerLogos from "@/app/[lang]/components/Panorama/PartnerLogos";
-import { getPanoramaMediaUrl, Hero } from "@/cms/panorama";
+import { Hero } from "@/cms/panorama";
+import { getMediaUrl } from "@/cms/client";
 import Link from "next/link";
 import SmoothScrollLink from "@/app/[lang]/components/Panorama/SmoothScrollLink";
 
@@ -20,7 +21,7 @@ const HomeHero = ({
   issuesTargetId,
   signUpLink,
 }: HomeHeroProps) => {
-  const backgroundUrl = getPanoramaMediaUrl(hero?.backgroundImage?.url);
+  const backgroundUrl = getMediaUrl(hero?.backgroundImage?.url);
 
   return (
     <section

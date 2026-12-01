@@ -7,7 +7,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "copy-scoreboard": "node scripts/copy-policy-scoreboard.js",
     "minimap-countries": "node scripts/generate-minimap-countries.mjs",
     "knip": "knip"
   },
@@ -29,6 +28,7 @@
     "@vercel/functions": "3.9.11",
     "antd": "^5.14.1",
     "d3": "^7.9.0",
+    "exceljs": "4.4.0",
     "gsap": "^3.12.5",
     "lodash.debounce": "^4.0.8",
     "mapbox-gl": "3.11.1",
