@@ -4,12 +4,12 @@ import {
   fetchPanoramaOptional,
   fetchPanoramaReport,
   getPanoramaHomePath,
-  getPanoramaMediaUrl,
   PANORAMA_HOME_URL,
   PANORAMA_REPORTS_LIST_URL,
   PanoramaHomeResponse,
   PanoramaReportsListResponse,
 } from "@/cms/panorama";
+import { getMediaUrl } from "@/cms/client";
 import { getDictionary } from "@/get-dictionary";
 import { getDataSnapshot } from "@/constants/map";
 import { PERMITTED_LANGUAGES } from "@/utils/content";
@@ -136,9 +136,7 @@ const Page = async ({ params: { lang, issue } }: PageProps) => {
               pdfReport={report.pdfReport}
               signUpLink={home?.signUp?.link}
               issuesHref={issuesHref}
-              backgroundImageUrl={getPanoramaMediaUrl(
-                home?.hero?.backgroundImage?.url,
-              )}
+              backgroundImageUrl={getMediaUrl(home?.hero?.backgroundImage?.url)}
             />
             <HeroImage heroImage={report.heroImage} />
             <ReportNav

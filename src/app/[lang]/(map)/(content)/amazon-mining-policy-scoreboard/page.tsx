@@ -1,13 +1,13 @@
 import { NextPage } from "next";
 import { getMarkdownText, PERMITTED_LANGUAGES } from "@/utils/content";
-import { apiFetcher } from "@/cms/client";
-import {
-  POLICY_SCOREBOARD_URL,
-  PolicyScoreboardResponse,
-} from "@/cms/policy-scoreboard";
+import { isDraftsMode } from "@/cms/client";
 import { getDictionary } from "@/get-dictionary";
 import PolicyScoreboard from "@/app/[lang]/components/PolicyScoreboard";
-import { getPolicyData } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-scoreboard-data";
+import ImportReport from "@/app/[lang]/components/PolicyScoreboard/ImportReport";
+import {
+  getPolicyData,
+  getPolicyScoreboardPage,
+} from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-scoreboard-data";
 import Logo from "@/app/[lang]/components/Nav/logo.svg";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,34 +22,18 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params: { lang } }: PageProps) {
-  const response = await apiFetcher<PolicyScoreboardResponse>(
-    POLICY_SCOREBOARD_URL,
-    {
-      locale: lang,
-    },
-  );
+  const page = await getPolicyScoreboardPage(lang);
   const dictionary = await getDictionary(lang);
   return {
-    title: `${response?.data?.title} - ${dictionary?.home?.title}`,
+    title: `${page?.title} - ${dictionary?.home?.title}`,
   };
 }
 
 const Page: NextPage<PageProps> = async ({ params: { lang } }) => {
-  const response = await apiFetcher<PolicyScoreboardResponse>(
-    POLICY_SCOREBOARD_URL,
-    {
-      locale: lang,
-    },
-  );
-
-  const {
-    data: { title, body },
-  } = response;
+  const { page, data, report } = await getPolicyData(lang);
+  const { title, body } = page ?? {};
 
   const dictionary = await getDictionary(lang);
-
-  const { scoreboardData, byCategory, byDimension, byCountry, countryNames } =
-    await getPolicyData(lang);
 
   return (
     <div>
@@ -68,14 +52,15 @@ const Page: NextPage<PageProps> = async ({ params: { lang } }) => {
 
       {title && <h1>{title}</h1>}
       {body && <div dangerouslySetInnerHTML={getMarkdownText(body)} />}
-      <PolicyScoreboard
-        data={scoreboardData}
-        byCategory={byCategory}
-        byDimension={byDimension}
-        byCountry={byCountry}
-        countries={countryNames}
-        dictionary={dictionary}
-      />
+      {/* only on the drafts deployment, for the editors */}
+      {isDraftsMode() && <ImportReport report={report} />}
+      {data ? (
+        <PolicyScoreboard data={data} dictionary={dictionary} />
+      ) : (
+        !isDraftsMode() && (
+          <p>{dictionary?.policy_scoreboard?.data_unavailable}</p>
+        )
+      )}
     </div>
   );
 };

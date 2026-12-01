@@ -2,11 +2,8 @@ import shared from "@/app/[lang]/components/Panorama/panorama.module.css";
 import Link from "next/link";
 import style from "./style.module.css";
 import RichText from "@/app/[lang]/components/Panorama/RichText";
-import {
-  getPanoramaMediaUrl,
-  getPanoramaPdfPath,
-  StrapiMedia,
-} from "@/cms/panorama";
+import { getPanoramaPdfPath } from "@/cms/panorama";
+import { getMediaUrl, StrapiMedia } from "@/cms/client";
 import PartnerLogos from "@/app/[lang]/components/Panorama/PartnerLogos";
 
 interface HeroProps {
@@ -36,8 +33,7 @@ const Hero = ({
 }: HeroProps) => {
   // the uploaded PDF, or the one generated from the print page
   const pdfUrl =
-    getPanoramaMediaUrl(pdfReport?.url) ??
-    getPanoramaPdfPath(lang, issueNumber);
+    getMediaUrl(pdfReport?.url) ?? getPanoramaPdfPath(lang, issueNumber);
 
   return (
     <section

@@ -1,4 +1,4 @@
-import { API_URL, apiFetcher, StrapiResponse } from "@/cms/client";
+import { API_URL, apiFetcher, StrapiMedia, StrapiResponse } from "@/cms/client";
 
 // const PANORAMA_STRAPI_ORIGIN = "http://localhost:1337";
 // const API_URL = `${PANORAMA_STRAPI_ORIGIN}/api`;
@@ -39,20 +39,6 @@ export const PANORAMA_HOME_URL = buildUrl("panorama-home", [
   "populate[viewMapCallToAction]=true",
   "populate[signUp]=true",
 ]);
-
-const STRAPI_ORIGIN = (() => {
-  try {
-    return API_URL ? new URL(API_URL).origin : "";
-  } catch (_e) {
-    return "";
-  }
-})();
-
-// Strapi uploads with the local provider have relative urls, e.g. "/uploads/image.jpg"
-export const getPanoramaMediaUrl = (url: string | null | undefined) => {
-  if (!url) return undefined;
-  return url.startsWith("/") ? `${STRAPI_ORIGIN}${url}` : url;
-};
 
 // url of the iframe of a Planet before/after slider, from the link of its story, e.g.
 // "https://www.planet.com/stories/brazil_er-guariba_1-w0aPSeCvR" becomes
@@ -100,20 +86,6 @@ export const parsePanoramaIssueParam = (issue: string): number | undefined => {
 };
 
 // ================== TYPES ==================
-
-export interface StrapiMedia {
-  id: number;
-  documentId?: string;
-  name: string;
-  alternativeText: string | null;
-  caption: string | null;
-  width: number | null;
-  height: number | null;
-  ext: string;
-  mime: string;
-  size: number;
-  url: string;
-}
 
 export interface TextSection {
   id: number;

@@ -3,11 +3,8 @@ import Link from "next/link";
 import shared from "@/app/[lang]/components/Panorama/panorama.module.css";
 import style from "./style.module.css";
 import RichText from "@/app/[lang]/components/Panorama/RichText";
-import {
-  getPanoramaMediaUrl,
-  getPanoramaReportPath,
-  PanoramaReport,
-} from "@/cms/panorama";
+import { getPanoramaReportPath, PanoramaReport } from "@/cms/panorama";
+import { getMediaUrl } from "@/cms/client";
 
 interface LatestIssueProps {
   dictionary: { [key: string]: any };
@@ -19,7 +16,7 @@ interface LatestIssueProps {
 const LatestIssue = ({ dictionary, lang, report, id }: LatestIssueProps) => {
   if (!report) return null;
 
-  const imageUrl = getPanoramaMediaUrl(report.heroImage?.image?.url);
+  const imageUrl = getMediaUrl(report.heroImage?.image?.url);
   const reportPath = getPanoramaReportPath(lang, report.issueNumber);
 
   return (

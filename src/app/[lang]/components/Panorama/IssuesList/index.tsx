@@ -3,11 +3,8 @@ import Link from "next/link";
 import shared from "@/app/[lang]/components/Panorama/panorama.module.css";
 import style from "./style.module.css";
 import RichText from "@/app/[lang]/components/Panorama/RichText";
-import {
-  getPanoramaMediaUrl,
-  getPanoramaReportPath,
-  PanoramaReportListItem,
-} from "@/cms/panorama";
+import { getPanoramaReportPath, PanoramaReportListItem } from "@/cms/panorama";
+import { getMediaUrl } from "@/cms/client";
 
 interface IssuesListProps {
   dictionary: { [key: string]: any };
@@ -35,7 +32,7 @@ const IssuesList = ({ dictionary, lang, reports, id }: IssuesListProps) => {
             const reportPath = getPanoramaReportPath(lang, report.issueNumber);
             // the same image as the hero image of the report
             const thumbnail = report.heroImage?.image;
-            const thumbnailUrl = getPanoramaMediaUrl(thumbnail?.url);
+            const thumbnailUrl = getMediaUrl(thumbnail?.url);
             return (
               <li key={report.issueNumber}>
                 {/* the whole row links to the issue */}

@@ -4,14 +4,13 @@ import style from "./style.module.css";
 import RichText from "@/app/[lang]/components/Panorama/RichText";
 import Copyright from "@/app/[lang]/components/Panorama/Copyright";
 import {
-  getPanoramaMediaUrl,
   getPanoramaPdfPath,
   getPanoramaReportPath,
   PanoramaReportListItem,
   SignUp,
-  StrapiMedia,
   TextSection,
 } from "@/cms/panorama";
+import { getMediaUrl, StrapiMedia } from "@/cms/client";
 
 interface FooterProps {
   dictionary: { [key: string]: any };
@@ -38,8 +37,7 @@ const Footer = ({
 }: FooterProps) => {
   // the uploaded PDF, or the one generated from the print page
   const pdfUrl =
-    getPanoramaMediaUrl(pdfReport?.url) ??
-    getPanoramaPdfPath(lang, currentIssueNumber);
+    getMediaUrl(pdfReport?.url) ?? getPanoramaPdfPath(lang, currentIssueNumber);
 
   return (
     <footer className={`${shared.section} ${style.footer}`}>

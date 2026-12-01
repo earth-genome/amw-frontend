@@ -1,54 +1,36 @@
 "use client";
 
 import type {
-  ByCategory,
-  ByDimension,
-  DimensionName,
-  PolicyScoreboardRow,
+  PolicyCountry,
+  PolicyDimension,
 } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/types";
 import StackedBarChart from "@/app/[lang]/components/PolicyScoreboard/StackedBarChart";
+import {
+  getCountryScoreSegments,
+  getDimensionsLegend,
+} from "@/app/[lang]/components/PolicyScoreboard/chartItems";
 import CategoryQuestionsTable from "@/app/[lang]/components/PolicyScoreboard/CategoryQuestionsTable";
 import { format } from "d3";
 import styles from "./style.module.css";
-import {
-  DIMENSION_COLORS,
-  getPolicyDimensionLocalized,
-  getPolicyDimensionOverviewLocalized,
-  MAX_VALUE_DIMENSION,
-  POLICY_DIMENSIONS,
-} from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-dimensions";
-import { getPolicyCategoryLocalized } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-categories";
-import { getPolicyCountryDescriptionLocalized } from "@/app/[lang]/(map)/(content)/amazon-mining-policy-scoreboard/policy-countries";
-import { useParams } from "next/navigation";
 import { useEffect } from "react";
-import { getMarkdownText, PERMITTED_LANGUAGES } from "@/utils/content";
+import { getMarkdownText } from "@/utils/content";
 
 interface CountryDetailsProps {
-  byCategory: ByCategory[];
-  byDimension: ByDimension[];
-  countryName: string;
-  scoreboardData: PolicyScoreboardRow[];
-  countryEnglishName: string;
+  country: PolicyCountry;
+  dimensions: PolicyDimension[];
+  // sum of the maximum scores of the dimensions
+  maxValue: number;
   dictionary: { [key: string]: any };
   scrollToDimensionSlug?: string;
 }
 
-const MAX_VALUE = 15;
-
 const CountryDetails = ({
-  byCategory,
-  byDimension,
-  countryName,
-  scoreboardData,
-  countryEnglishName,
+  country,
+  dimensions,
+  maxValue,
   dictionary,
   scrollToDimensionSlug,
 }: CountryDetailsProps) => {
-  const { lang } = useParams();
-
-  const getDimensionSlug = (dimensionKey: string) =>
-    POLICY_DIMENSIONS.find((d) => d.key === dimensionKey)?.slug ?? "";
-
   useEffect(() => {
     if (scrollToDimensionSlug) {
       // Wait for the panel slide-in transition (0.3s) to finish
@@ -66,77 +48,40 @@ const CountryDetails = ({
 
   const t = dictionary?.policy_scoreboard;
 
-  const countryDescription = getPolicyCountryDescriptionLocalized(
-    countryEnglishName,
-    lang as PERMITTED_LANGUAGES,
-  );
-
-  // Calculate overall country score
-  const getCountryTotal = (): number =>
-    byDimension.reduce(
-      (acc, d) => acc + (d.countries[countryName]?.dimensionScore ?? 0),
-      0,
-    );
-
   // Create country assessment score bar item
   const countryScoreItem = {
-    key: countryName,
+    key: country.code,
     label: <div>{t?.overall_score}</div>,
-    segments: byDimension.map((dim) => ({
-      key: dim.Dimension,
-      value: dim.countries[countryName]?.dimensionScore ?? 0,
-      color: DIMENSION_COLORS[dim.Dimension as DimensionName],
-      label: `${getPolicyDimensionLocalized(dim.Dimension, lang as PERMITTED_LANGUAGES)}: ${dim.countries[countryName]?.dimensionScore ?? 0}`,
-    })),
-    total: getCountryTotal(),
+    segments: getCountryScoreSegments(dimensions, country.code),
+    total: country.overallScore,
   };
-
-  const legend = Object.entries(DIMENSION_COLORS).map(([label, color]) => ({
-    label: getPolicyDimensionLocalized(label, lang as PERMITTED_LANGUAGES),
-    color,
-  }));
-
-  // Group categories by dimension
-  const categoriesByDimension = byCategory.reduce<Record<string, ByCategory[]>>(
-    (acc, category) => {
-      const dimension = category.Dimension;
-      if (!acc[dimension]) {
-        acc[dimension] = [];
-      }
-      acc[dimension].push(category);
-      return acc;
-    },
-    {},
-  );
-
-  const dimensionKeys = Object.keys(categoriesByDimension) as DimensionName[];
 
   return (
     <div className={styles.container}>
-      {countryDescription && (
+      {country.description && (
         <div
           className={styles.countryDescription}
-          dangerouslySetInnerHTML={getMarkdownText(countryDescription)}
+          dangerouslySetInnerHTML={getMarkdownText(country.description)}
         />
       )}
       <div className={styles.countryScoreSection}>
         <div>
           <h2 className={styles.sectionTitle}>{t?.country_assessment_score}</h2>
           <p>
-            {countryName}
+            {country.name}
             {t?.country_overall_score_desc_1}
             <strong>
-              {getCountryTotal().toFixed(2)}
+              {country.overallScore.toFixed(2)}
               {t?.country_overall_score_desc_2}
-              {MAX_VALUE}
+              {maxValue}
             </strong>
             {t?.country_overall_score_desc_3}
           </p>
 
           <StackedBarChart
             items={[countryScoreItem]}
-            maxValue={MAX_VALUE}
-            legend={legend}
+            maxValue={maxValue}
+            legend={getDimensionsLegend(dimensions)}
             showMaxValue={true}
           />
         </div>
@@ -148,32 +93,19 @@ const CountryDetails = ({
         </h2>
         <p>{t?.dimensions_intro}</p>
 
-        {dimensionKeys.map((dimensionKey) => {
+        {dimensions.map((dimension) => {
           // Get dimension-level score for this country
-          const dimensionData = byDimension.find(
-            (d) => d.Dimension === dimensionKey,
-          );
-          const dimensionScore =
-            dimensionData?.countries[countryName]?.dimensionScore ?? 0;
-          const dimensionLocalized = getPolicyDimensionLocalized(
-            dimensionKey,
-            lang as PERMITTED_LANGUAGES,
-          );
-          const dimensionOverviewLocalized =
-            getPolicyDimensionOverviewLocalized(
-              dimensionKey,
-              lang as PERMITTED_LANGUAGES,
-            );
+          const dimensionScore = dimension.scores[country.code] ?? 0;
 
           // Create dimension bar item
           const dimensionItem = {
-            key: dimensionKey,
+            key: dimension.numeral,
             label: <div>{""}</div>,
             segments: [
               {
-                key: dimensionKey,
+                key: dimension.numeral,
                 value: dimensionScore,
-                color: DIMENSION_COLORS[dimensionKey],
+                color: dimension.color,
                 label: format(".2~f")(dimensionScore),
               },
             ],
@@ -182,77 +114,68 @@ const CountryDetails = ({
           };
 
           // Create items for bar chart - one bar per category for this country
-          const categoryItems = categoriesByDimension[dimensionKey].map(
-            (category) => {
-              const countryScores = category.countries[countryName];
-              const percentage =
-                countryScores && countryScores.categoryScorePct;
+          const categoryItems = dimension.categories.map((category) => {
+            const percentage = category.scores[country.code] ?? 0;
 
-              const localizedCategory = getPolicyCategoryLocalized(
-                category.CategoryID,
-                lang as PERMITTED_LANGUAGES,
-              );
-
-              return {
-                key: category.Categories,
-                label: (
-                  <div>
-                    {category.CategoryID}. {localizedCategory}
-                  </div>
-                ),
-                segments: [
-                  {
-                    key: category.Categories,
-                    value: percentage,
-                    color: DIMENSION_COLORS[dimensionKey],
-                    label: format(".0%")(percentage),
-                  },
-                ],
-                total: percentage,
-                formatter: format(".0%"),
-              };
-            },
-          );
+            return {
+              key: category.id,
+              label: (
+                <div>
+                  {category.id}. {category.name}
+                </div>
+              ),
+              segments: [
+                {
+                  key: category.id,
+                  value: percentage,
+                  color: dimension.color,
+                  label: format(".0%")(percentage),
+                },
+              ],
+              total: percentage,
+              formatter: format(".0%"),
+            };
+          });
 
           return (
             <div
-              key={dimensionKey}
-              id={`dimension-${getDimensionSlug(dimensionKey)}`}
+              key={dimension.numeral}
+              id={`dimension-${dimension.slug}`}
               className={styles.dimensionSection}
             >
               <div>
                 <div className={styles.dimensionSectionTitle}>
-                  {dimensionLocalized}
+                  {dimension.name}
                 </div>
                 <StackedBarChart
                   items={[dimensionItem]}
-                  maxValue={MAX_VALUE_DIMENSION}
+                  maxValue={dimension.maxValue}
                   showMaxValue={true}
                   showLegend={false}
                 />
                 <p>
-                  {countryName}
+                  {country.name}
                   {t?.country_dimension_score_desc_1}
                   <strong>
-                    {dimensionLocalized.replace(/^(?:III|II|I)\.\s*/, "")}
+                    {dimension.title}
                     {t?.country_dimension_score_desc_2}
                     {dimensionScore}
                     {t?.country_dimension_score_desc_3}
-                    {5}
+                    {dimension.maxValue}
                   </strong>
                   {t?.country_dimension_score_desc_4}
                 </p>
-                {dimensionOverviewLocalized && (
+                {dimension.overview && (
                   <div
                     dangerouslySetInnerHTML={getMarkdownText(
-                      dimensionOverviewLocalized,
+                      dimension.overview,
                     )}
                   />
                 )}
               </div>
               <div>
                 <div className={styles.categoryChartsTitle}>
-                  {dimensionLocalized} - {t?.assessment_categories}
+                  {dimension.name} - {t?.assessment_categories}
                 </div>
                 <div className={styles.categoryCharts}>
                   <StackedBarChart
@@ -264,9 +187,8 @@ const CountryDetails = ({
                 </div>
                 <div className={styles.categoryQuestionsSection}>
                   <CategoryQuestionsTable
-                    scoreboardData={scoreboardData}
-                    countryEnglishName={countryEnglishName}
-                    dimension={dimensionKey}
+                    countryCode={country.code}
+                    dimension={dimension}
                     dictionary={dictionary}
                   />
                 </div>
