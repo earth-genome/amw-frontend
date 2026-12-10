@@ -37,6 +37,11 @@ const isAuthorized = (request: NextRequest, secret: string) => {
   );
 };
 
+// the responses that aren't a success are logged, so they show in the logs of the
+// deployment, the response alone only reaches Strapi
+const logWarning = (message: string) =>
+  console.warn(`[panorama-pdf] webhook: ${message}`);
+
 // called by a Strapi webhook (Settings → Webhooks) when a Panorama report changes, with the
 // header "Authorization: Bearer <PANORAMA_PDF_WEBHOOK_SECRET>":
 // - a report is published, or a published report is updated: its PDF is generated again
@@ -46,62 +51,90 @@ const isAuthorized = (request: NextRequest, secret: string) => {
 export async function POST(request: NextRequest) {
   // the Panorama reports are hidden until they are released
   if (HIDE_PANORAMA_REPORT) {
+    logWarning("the Panorama reports are hidden (HIDE_PANORAMA_REPORT)");
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const secret = process.env.PANORAMA_PDF_WEBHOOK_SECRET;
   if (!secret || !isPanoramaPdfStorageEnabled()) {
+    // names the missing variables, an environment variable that is added or changed in
+    // Vercel only reaches the deployments made after it
+    const missing = [
+      !secret && "PANORAMA_PDF_WEBHOOK_SECRET",
+      !isPanoramaPdfStorageEnabled() && "BLOB_READ_WRITE_TOKEN",
+    ].filter(Boolean);
+    console.error(
+      `[panorama-pdf] webhook: not configured, missing ${missing.join(", ")} ` +
+        `in the ${process.env.VERCEL_ENV ?? "development"} environment`,
+    );
     return NextResponse.json(
-      { error: "The PDF webhook is not configured" },
+      { error: "The PDF webhook is not configured", missing },
       { status: 500 },
     );
   }
   if (!isAuthorized(request, secret)) {
+    logWarning(
+      request.headers.get("authorization")
+        ? "unauthorized, the Authorization header doesn't match the secret"
+        : "unauthorized, the request has no Authorization header",
+    );
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const payload: StrapiWebhookPayload = await request.json().catch(() => ({}));
-  const { event, entry } = payload;
-  const lang = entry?.locale ?? i18n.defaultLocale;
-  if (!(i18n.locales as readonly string[]).includes(lang)) {
-    return NextResponse.json({ status: "ignored", reason: "locale" });
-  }
-
-  // with draft & publish, updates of drafts don't change the published report
-  const isPublished =
-    event === "entry.publish" ||
-    (event === "entry.update" && !!entry?.publishedAt);
-  const isRemoved = event === "entry.unpublish" || event === "entry.delete";
-
-  const run = (task: Promise<unknown>, status: string) => {
-    // keeps the function running after the response, so Strapi doesn't wait for it
-    waitUntil(
-      task.catch((error) =>
-        console.error(`[panorama-pdf] webhook ${event}:`, error),
-      ),
+  try {
+    const payload: StrapiWebhookPayload = await request
+      .json()
+      .catch(() => ({}));
+    const { event, entry } = payload;
+    const lang = entry?.locale ?? i18n.defaultLocale;
+    console.log(
+      `[panorama-pdf] webhook: ${event} ${payload.uid ?? payload.model} ` +
+        `${lang} issue ${entry?.issueNumber ?? "-"}`,
     );
-    return NextResponse.json({ status }, { status: 202 });
-  };
+    if (!(i18n.locales as readonly string[]).includes(lang)) {
+      return NextResponse.json({ status: "ignored", reason: "locale" });
+    }
 
-  if (isModel(payload, "panorama-report") && entry?.issueNumber) {
-    const issueNumber = Number(entry.issueNumber);
-    if (isPublished) {
-      return run(
-        generateAndStorePanoramaPdf({
-          origin: request.nextUrl.origin,
-          lang,
-          issueNumber,
-        }),
-        "generating",
+    // with draft & publish, updates of drafts don't change the published report
+    const isPublished =
+      event === "entry.publish" ||
+      (event === "entry.update" && !!entry?.publishedAt);
+    const isRemoved = event === "entry.unpublish" || event === "entry.delete";
+
+    const run = (task: Promise<unknown>, status: string) => {
+      // keeps the function running after the response, so Strapi doesn't wait for it
+      waitUntil(
+        task.catch((error) =>
+          console.error(`[panorama-pdf] webhook ${event}:`, error),
+        ),
       );
-    }
-    if (isRemoved) {
-      return run(deleteStoredPanoramaPdfs(lang, issueNumber), "deleting");
-    }
-  }
+      return NextResponse.json({ status }, { status: 202 });
+    };
 
-  if (isModel(payload, "panorama-home") && (isPublished || isRemoved)) {
-    return run(deleteStoredPanoramaPdfs(lang), "deleting");
-  }
+    if (isModel(payload, "panorama-report") && entry?.issueNumber) {
+      const issueNumber = Number(entry.issueNumber);
+      if (isPublished) {
+        return run(
+          generateAndStorePanoramaPdf({
+            origin: request.nextUrl.origin,
+            lang,
+            issueNumber,
+          }),
+          "generating",
+        );
+      }
+      if (isRemoved) {
+        return run(deleteStoredPanoramaPdfs(lang, issueNumber), "deleting");
+      }
+    }
 
-  return NextResponse.json({ status: "ignored" });
+    if (isModel(payload, "panorama-home") && (isPublished || isRemoved)) {
+      return run(deleteStoredPanoramaPdfs(lang), "deleting");
+    }
+
+    return NextResponse.json({ status: "ignored" });
+  } catch (error) {
+    // e.g. the PDF utilities fail before their task starts
+    console.error("[panorama-pdf] webhook failed:", error);
+    return NextResponse.json({ error: "Webhook failed" }, { status: 500 });
+  }
 }
